@@ -34,11 +34,19 @@ const STATUS_VARIANTS: Record<string, string> = {
   SOLD: 'badge-neutral',
   PENDING: 'badge-neutral',
   LOW: 'badge-neutral',
+
+  // Appointment statuses
+  pending: 'badge-warning',
+  confirmed: 'badge-success',
+  rejected: 'badge-danger',
+  cancelled: 'badge-neutral',
+  completed: 'badge-success',
+  rescheduled: 'badge-info',
 };
 
 export const StatusBadge: React.FC<{ value: string; label?: string }> = ({ value, label }) => {
   const variant = STATUS_VARIANTS[value] || 'badge-neutral';
-  const text = label || value.replace(/_/g, ' ');
+  const text = label || value.replace(/_/g, ' ').toUpperCase();
   return <span className={`badge ${variant}`}>{text}</span>;
 };
 

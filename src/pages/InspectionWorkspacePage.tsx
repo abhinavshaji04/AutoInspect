@@ -312,6 +312,14 @@ export const InspectionWorkspacePage: React.FC = () => {
           <p className="page-subtitle">
             Reg: <strong>{inspection.registrationNumber}</strong> · Inspector: {inspection.inspectorName} · Scheduled:{' '}
             {formatDate(inspection.scheduledDate)}
+            {inspection.bookingReference && (
+              <>
+                {' · '}
+                <Link to="/appointments" style={{ fontWeight: 600 }}>
+                  Booking: {inspection.bookingReference}
+                </Link>
+              </>
+            )}
           </p>
         </div>
 

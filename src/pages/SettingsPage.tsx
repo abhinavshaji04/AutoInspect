@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Save, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarCheck2, Save, Upload } from 'lucide-react';
 import { ErrorState } from '../components/common/ErrorState';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { useAuth } from '../contexts/AuthContext';
@@ -69,6 +70,10 @@ export const SettingsPage: React.FC = () => {
           </p>
         </div>
         <div className="page-actions">
+          <Link to="/booking-settings" className="btn btn-secondary" style={{ textDecoration: 'none' }}>
+            <CalendarCheck2 size={16} />
+            Booking Settings
+          </Link>
           <button type="submit" form="settings-form" className="btn btn-primary" disabled={saving}>
             <Save size={16} />
             {saving ? 'Saving...' : 'Save Settings'}

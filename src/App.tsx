@@ -49,6 +49,15 @@ const NotificationsPage = lazy(() =>
 );
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const BookAppointmentPage = lazy(() =>
+  import('./pages/public/BookAppointmentPage').then((m) => ({ default: m.BookAppointmentPage }))
+);
+const AppointmentsPage = lazy(() =>
+  import('./pages/AppointmentsPage').then((m) => ({ default: m.AppointmentsPage }))
+);
+const BookingSettingsPage = lazy(() =>
+  import('./pages/BookingSettingsPage').then((m) => ({ default: m.BookingSettingsPage }))
+);
 
 export const App: React.FC = () => {
   if (!isFirebaseConfigured) {
@@ -68,6 +77,9 @@ export const App: React.FC = () => {
               <BrowserRouter>
                 <Suspense fallback={<LoadingSpinner label="Loading module..." fullPage />}>
                   <Routes>
+                    {/* Public Customer Booking Portal */}
+                    <Route path="/book-appointment" element={<BookAppointmentPage />} />
+
                     {/* Public Auth Routes */}
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -87,6 +99,29 @@ export const App: React.FC = () => {
                       <Route path="/vehicles/:vehicleId" element={<VehicleDetailsPage />} />
                       <Route path="/inspections" element={<InspectionsPage />} />
                       <Route path="/inspections/:inspectionId" element={<InspectionWorkspacePage />} />
+                      <Route
+                        path="/appointments"
+                        element={
+                          <ProtectedRoute
+                            allowedRoles={[
+                              'OWNER',
+                              'ADMINISTRATOR',
+                              'INSPECTION_MANAGER',
+                              'INSPECTION_TECHNICIAN',
+                            ]}
+                          >
+                            <AppointmentsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/booking-settings"
+                        element={
+                          <ProtectedRoute requiredPermission="manageSettings">
+                            <BookingSettingsPage />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route path="/inspection-history" element={<InspectionHistoryPage />} />
                       <Route path="/defects" element={<DefectsPage />} />
                       <Route path="/maintenance" element={<MaintenancePage />} />

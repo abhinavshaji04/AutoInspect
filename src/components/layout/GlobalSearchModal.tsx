@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertOctagon, Car, ClipboardCheck, Loader2, Search, UserSquare2, Users } from 'lucide-react';
+import { AlertOctagon, CalendarCheck2, Car, ClipboardCheck, Loader2, Search, UserSquare2, Users } from 'lucide-react';
 import { usePermissions } from '../../hooks/usePermissions';
 import {
   executeGlobalSearch,
@@ -19,6 +19,7 @@ const CATEGORY_ICON: Record<SearchResultCategory, React.ReactNode> = {
   VEHICLE: <Car size={16} />,
   CUSTOMER: <Users size={16} />,
   INSPECTION: <ClipboardCheck size={16} />,
+  APPOINTMENT: <CalendarCheck2 size={16} />,
   EMPLOYEE: <UserSquare2 size={16} />,
   DEFECT: <AlertOctagon size={16} />,
 };
@@ -90,7 +91,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ open, onCl
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {(['ALL', 'VEHICLE', 'INSPECTION', 'CUSTOMER', 'DEFECT', 'EMPLOYEE'] as const).map((cat) => (
+          {(['ALL', 'VEHICLE', 'INSPECTION', 'APPOINTMENT', 'CUSTOMER', 'DEFECT', 'EMPLOYEE'] as const).map((cat) => (
             <button
               key={cat}
               type="button"

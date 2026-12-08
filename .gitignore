@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
-functions/
+functions/node_modules/
+functions/lib/
 
 # Build outputs & TypeScript caches
 dist/

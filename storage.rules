@@ -1,0 +1,60 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid));
+    }
+
+    function isActiveEmployee() {
+      return isSignedIn() && userDoc().data.active == true;
+    }
+
+    function isAdminOrOwner() {
+      return isActiveEmployee() && (
+        userDoc().data.role in ['OWNER', 'ADMINISTRATOR']
+        || userDoc().data.permissions.manageSettings == true
+      );
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)');
+    }
+
+    match /inspections/{inspectionId}/{fileName} {
+      allow read: if isActiveEmployee();
+      allow write: if isActiveEmployee() && isValidImageUpload();
+      allow delete: if isActiveEmployee();
+    }
+
+    match /vehicles/{vehicleId}/{fileName} {
+      allow read: if isActiveEmployee();
+      allow write: if isActiveEmployee() && isValidImageUpload();
+      allow delete: if isActiveEmployee();
+    }
+
+    match /defects/{defectId}/{fileName} {
+      allow read: if isActiveEmployee();
+      allow write: if isActiveEmployee() && isValidImageUpload();
+      allow delete: if isActiveEmployee();
+    }
+
+    match /avatars/{uid}/{fileName} {
+      allow read: if isActiveEmployee();
+      allow write: if isActiveEmployee() && request.auth.uid == uid && isValidImageUpload();
+      allow delete: if isActiveEmployee() && request.auth.uid == uid;
+    }
+
+    match /company/{fileName} {
+      allow read: if isActiveEmployee();
+      allow write: if isAdminOrOwner() && isValidImageUpload();
+      allow delete: if isAdminOrOwner();
+    }
+  }
+}

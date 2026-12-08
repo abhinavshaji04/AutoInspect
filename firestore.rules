@@ -1,0 +1,299 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function isActiveEmployee() {
+      return isSignedIn()
+        && exists(userPath())
+        && get(userPath()).data.active == true;
+    }
+
+    function userRole() {
+      return get(userPath()).data.role;
+    }
+
+    function hasRole(roles) {
+      return isActiveEmployee() && userRole() in roles;
+    }
+
+    function hasPermission(perm) {
+      return isActiveEmployee()
+        && (userRole() == 'OWNER' || get(userPath()).data.permissions[perm] == true);
+    }
+
+    function isAdminOrOwner() {
+      return hasRole(['OWNER', 'ADMINISTRATOR']) || hasPermission('manageSettings');
+    }
+
+    function isAppointmentManager() {
+      return hasRole(['OWNER', 'ADMINISTRATOR', 'INSPECTION_MANAGER']) || hasPermission('manageInspections');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function bookingSettingsPath() {
+      return /databases/$(database)/documents/bookingSettings/default;
+    }
+
+    function bookingEnabled() {
+      return !exists(bookingSettingsPath()) || get(bookingSettingsPath()).data.enabled == true;
+    }
+
+    // --- Existing Core Platform Collections ---
+
+    match /settings/{docId} {
+      allow read: if docId == 'systemBootstrap' || isActiveEmployee();
+      allow create: if (docId == 'systemBootstrap'
+          && isSignedIn()
+          && !exists(/databases/$(database)/documents/settings/systemBootstrap)
+          && request.resource.data.ownerInitialized == true
+          && request.resource.data.ownerUid == request.auth.uid)
+        || isAdminOrOwner();
+      allow update: if isAdminOrOwner();
+      allow delete: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isActiveEmployee());
+      allow create: if (isSignedIn()
+          && request.auth.uid == uid
+          && request.resource.data.role == 'OWNER'
+          && getAfter(/databases/$(database)/documents/settings/systemBootstrap).data.ownerUid == request.auth.uid)
+        || (hasRole(['OWNER', 'ADMINISTRATOR']) || hasPermission('manageEmployees'));
+      allow update: if (isActiveEmployee()
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'avatarUrl', 'preferredTheme', 'notificationPreferences', 'updatedAt']))
+        || (hasRole(['OWNER', 'ADMINISTRATOR']) || hasPermission('manageEmployees'));
+      allow delete: if false;
+    }
+
+    match /employees/{uid} {
+      allow read: if isActiveEmployee();
+      allow create: if (isSignedIn()
+          && request.auth.uid == uid
+          && request.resource.data.role == 'OWNER'
+          && getAfter(/databases/$(database)/documents/settings/systemBootstrap).data.ownerUid == request.auth.uid)
+        || (hasRole(['OWNER', 'ADMINISTRATOR']) || hasPermission('manageEmployees'));
+      allow update: if hasRole(['OWNER', 'ADMINISTRATOR'])
+        || hasPermission('manageEmployees')
+        || hasPermission('approveInspections')
+        || isAppointmentManager();
+      allow delete: if false;
+    }
+
+    match /vehicles/{vehicleId} {
+      allow read: if isActiveEmployee();
+      allow create, update: if hasPermission('manageVehicles') || isAppointmentManager() || hasPermission('conductInspections');
+      allow delete: if isAdminOrOwner();
+    }
+
+    match /customers/{customerId} {
+      allow read: if isActiveEmployee();
+      allow create, update: if hasPermission('manageCustomers') || isAppointmentManager() || hasPermission('conductInspections');
+      allow delete: if isAdminOrOwner();
+    }
+
+    match /inspections/{inspectionId} {
+      allow read: if isActiveEmployee();
+      allow create, update: if hasPermission('manageInspections')
+        || hasPermission('conductInspections')
+        || hasPermission('approveInspections');
+      allow delete: if hasPermission('manageInspections') || isAdminOrOwner();
+    }
+
+    match /inspectionItems/{itemId} {
+      allow read: if isActiveEmployee();
+      allow create, update: if hasPermission('manageInspections') || hasPermission('conductInspections');
+      allow delete: if hasPermission('manageInspections') || isAdminOrOwner();
+    }
+
+    match /inspectionPhotos/{photoId} {
+      allow read: if isActiveEmployee();
+      allow create, update, delete: if hasPermission('manageInspections') || hasPermission('conductInspections');
+    }
+
+    match /defects/{defectId} {
+      allow read: if isActiveEmployee();
+      allow create, update: if hasPermission('manageDefects') || hasPermission('conductInspections');
+      allow delete: if isAdminOrOwner();
+    }
+
+    match /maintenanceRecords/{recordId} {
+      allow read: if isActiveEmployee();
+      allow create, update: if hasPermission('manageMaintenance');
+      allow delete: if isAdminOrOwner();
+    }
+
+    match /notifications/{notifId} {
+      allow read: if isActiveEmployee() && resource.data.userId == request.auth.uid;
+      allow create: if isActiveEmployee();
+      allow update, delete: if isActiveEmployee() && resource.data.userId == request.auth.uid;
+    }
+
+    match /reports/{reportId} {
+      allow read: if isActiveEmployee();
+      allow create: if isActiveEmployee();
+      allow delete: if hasPermission('manageInspections') || isAdminOrOwner();
+    }
+
+    match /activityLogs/{logId} {
+      allow read: if hasPermission('viewActivityLogs') || isAdminOrOwner();
+      allow create: if isActiveEmployee() || (
+        isSignedIn()
+        && request.resource.data.action == 'OWNER_BOOTSTRAP'
+        && getAfter(/databases/$(database)/documents/settings/systemBootstrap).data.ownerUid == request.auth.uid
+      );
+      allow update, delete: if false;
+    }
+
+    // --- Online Customer Appointment Booking Collections ---
+
+    match /bookingSettings/{settingId} {
+      allow read: if settingId == 'default' || isActiveEmployee();
+      allow create, update: if isAdminOrOwner();
+      allow delete: if false;
+    }
+
+    match /services/{serviceId} {
+      allow read: if resource.data.isActive == true || isActiveEmployee();
+      allow create, update, delete: if isAdminOrOwner();
+    }
+
+    match /serviceableLocations/{locationId} {
+      allow read: if resource.data.isActive == true || isActiveEmployee();
+      allow create, update, delete: if isAdminOrOwner();
+    }
+
+    match /blockedDates/{dateId} {
+      allow read: if true;
+      allow create, update, delete: if isAdminOrOwner();
+    }
+
+    // Deterministic slot lock documents: {YYYY-MM-DD}_{HHMM}
+    // Contains zero customer PII (only date, startTime, endTime, capacity, bookedCount, status).
+    match /appointmentSlots/{slotId} {
+      allow read: if true;
+
+      allow create: if isAppointmentManager() || (
+        bookingEnabled()
+        && request.resource.data.keys().hasAll([
+          'slotId', 'date', 'startTime', 'endTime', 'capacity',
+          'bookedCount', 'activeAppointmentIds', 'status', 'updatedAt'
+        ])
+        && request.resource.data.slotId == slotId
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.startTime is string
+        && request.resource.data.endTime is string
+        && request.resource.data.capacity is int
+        && request.resource.data.capacity >= 1
+        && request.resource.data.bookedCount == 1
+        && request.resource.data.activeAppointmentIds is list
+        && request.resource.data.activeAppointmentIds.size() == 1
+        && !exists(/databases/$(database)/documents/blockedDates/$(request.resource.data.date))
+      );
+
+      allow update: if isAppointmentManager() || (
+        bookingEnabled()
+        && request.resource.data.date == resource.data.date
+        && request.resource.data.startTime == resource.data.startTime
+        && request.resource.data.endTime == resource.data.endTime
+        && request.resource.data.capacity == resource.data.capacity
+        && request.resource.data.bookedCount == resource.data.bookedCount + 1
+        && request.resource.data.bookedCount <= resource.data.capacity
+        && request.resource.data.activeAppointmentIds is list
+        && request.resource.data.activeAppointmentIds.size() == resource.data.activeAppointmentIds.size() + 1
+        && !exists(/databases/$(database)/documents/blockedDates/$(resource.data.date))
+      );
+
+      allow delete: if isAdminOrOwner();
+    }
+
+    match /bookingReferences/{refCode} {
+      allow read: if isActiveEmployee();
+      allow create: if isAppointmentManager() || (
+        bookingEnabled()
+        && refCode.matches('^AI-[0-9]{4}-[A-Z0-9]{6}$')
+        && !exists(/databases/$(database)/documents/bookingReferences/$(refCode))
+        && request.resource.data.appointmentId is string
+        && existsAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId))
+      );
+      allow update, delete: if false;
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if isActiveEmployee();
+
+      allow create: if isAppointmentManager() || (
+        bookingEnabled()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.bookingReference is string
+        && request.resource.data.bookingReference.matches('^AI-[0-9]{4}-[A-Z0-9]{6}$')
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() >= 2
+        && request.resource.data.customerName.size() <= 120
+        && request.resource.data.customerPhone is string
+        && request.resource.data.customerPhone.size() >= 8
+        && request.resource.data.customerPhone.size() <= 25
+        && request.resource.data.whatsappNumber is string
+        && request.resource.data.whatsappNumber.size() >= 8
+        && request.resource.data.whatsappNumber.size() <= 25
+        && isValidEmail(request.resource.data.customerEmail)
+        && request.resource.data.serviceId is string
+        && exists(/databases/$(database)/documents/services/$(request.resource.data.serviceId))
+        && get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.isActive == true
+        && request.resource.data.serviceName == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.name
+        && request.resource.data.servicePrice == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.price
+        && request.resource.data.locationId is string
+        && exists(/databases/$(database)/documents/serviceableLocations/$(request.resource.data.locationId))
+        && get(/databases/$(database)/documents/serviceableLocations/$(request.resource.data.locationId)).data.isActive == true
+        && request.resource.data.vehicleMake is string
+        && request.resource.data.vehicleMake.size() >= 1
+        && request.resource.data.vehicleModel is string
+        && request.resource.data.vehicleModel.size() >= 1
+        && request.resource.data.vehicleRegistration is string
+        && request.resource.data.vehicleRegistration.size() >= 2
+        && request.resource.data.vehicleYear is int
+        && request.resource.data.mileage is int
+        && request.resource.data.mileage >= 0
+        && request.resource.data.appointmentDate is string
+        && request.resource.data.appointmentDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && !exists(/databases/$(database)/documents/blockedDates/$(request.resource.data.appointmentDate))
+        && request.resource.data.appointmentStartTime is string
+        && request.resource.data.appointmentEndTime is string
+        && request.resource.data.timezone == 'Asia/Dubai'
+        && request.resource.data.slotId is string
+        && getAfter(/databases/$(database)/documents/appointmentSlots/$(request.resource.data.slotId)).data.bookedCount >= 1
+        && existsAfter(/databases/$(database)/documents/bookingReferences/$(request.resource.data.bookingReference))
+        && (!('assignedInspectorId' in request.resource.data) || request.resource.data.assignedInspectorId == '')
+        && (!('internalNotes' in request.resource.data) || request.resource.data.internalNotes == '')
+      );
+
+      allow update: if isAppointmentManager() || (
+        hasPermission('conductInspections')
+        && resource.data.assignedInspectorId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'linkedVehicleId',
+          'linkedCustomerId',
+          'linkedInspectionId',
+          'linkedInspectionReportNumber',
+          'status',
+          'bookingHistory',
+          'updatedAt'
+        ])
+      );
+
+      allow delete: if isAdminOrOwner();
+    }
+  }
+}

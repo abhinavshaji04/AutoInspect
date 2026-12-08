@@ -197,6 +197,22 @@ export const LoginPage: React.FC = () => {
             </Link>
           </div>
         )}
+
+        <div
+          style={{
+            marginTop: 20,
+            paddingTop: 14,
+            borderTop: '1px solid var(--border-color)',
+            textAlign: 'center',
+            fontSize: '0.84rem',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          Customer looking for a vehicle inspection?{' '}
+          <Link to="/book-appointment" style={{ fontWeight: 600 }}>
+            Book an Appointment →
+          </Link>
+        </div>
       </div>
     </div>
   );

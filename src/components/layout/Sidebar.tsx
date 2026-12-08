@@ -5,6 +5,7 @@ import {
   AlertOctagon,
   BarChart3,
   Bell,
+  CalendarCheck2,
   Car,
   ChevronLeft,
   ChevronRight,
@@ -42,6 +43,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { to: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={19} />, visible: true },
     { to: '/vehicles', label: 'Vehicles', icon: <Car size={19} />, visible: true },
     { to: '/inspections', label: 'Inspections', icon: <ClipboardCheck size={19} />, visible: true },
+    {
+      to: '/appointments',
+      label: 'Appointments',
+      icon: <CalendarCheck2 size={19} />,
+      visible:
+        hasRole('OWNER', 'ADMINISTRATOR', 'INSPECTION_MANAGER', 'INSPECTION_TECHNICIAN') ||
+        can('manageInspections'),
+    },
     { to: '/inspection-history', label: 'Inspection History', icon: <History size={19} />, visible: true },
     { to: '/defects', label: 'Defect Management', icon: <AlertOctagon size={19} />, visible: true },
     { to: '/maintenance', label: 'Maintenance', icon: <Wrench size={19} />, visible: true },

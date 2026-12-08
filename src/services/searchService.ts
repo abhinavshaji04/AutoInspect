@@ -1,10 +1,11 @@
+import { listAppointments } from './bookingService';
 import { listCustomers } from './customerService';
 import { listDefects } from './defectService';
 import { listEmployees } from './employeeService';
 import { listInspections } from './inspectionService';
 import { listVehicles } from './vehicleService';
 
-export type SearchResultCategory = 'VEHICLE' | 'CUSTOMER' | 'INSPECTION' | 'EMPLOYEE' | 'DEFECT';
+export type SearchResultCategory = 'VEHICLE' | 'CUSTOMER' | 'INSPECTION' | 'APPOINTMENT' | 'EMPLOYEE' | 'DEFECT';
 
 export interface GlobalSearchResult {
   id: string;
@@ -21,12 +22,13 @@ export async function executeGlobalSearch(
   const q = rawQuery.trim().toLowerCase();
   if (q.length < 2) return [];
 
-  const [vehicles, customers, inspections, defects, employees] = await Promise.all([
+  const [vehicles, customers, inspections, defects, employees, appointments] = await Promise.all([
     listVehicles(),
     listCustomers(),
     listInspections(),
     listDefects(),
     options.canReadEmployees ? listEmployees().catch(() => []) : Promise.resolve([]),
+    listAppointments().catch(() => []),
   ]);
 
   const results: GlobalSearchResult[] = [];
@@ -92,6 +94,19 @@ export async function executeGlobalSearch(
         title: d.title,
         subtitle: `${d.severity} · ${d.status} · ${d.vehicleLabel}`,
         link: `/defects`,
+      });
+    }
+  }
+
+  for (const a of appointments) {
+    const haystack = `${a.bookingReference} ${a.customerName} ${a.customerPhone} ${a.vehicleRegistration} ${a.vehicleMake} ${a.vehicleModel} ${a.serviceName}`.toLowerCase();
+    if (haystack.includes(q)) {
+      results.push({
+        id: a.id,
+        category: 'APPOINTMENT',
+        title: `${a.bookingReference} — ${a.customerName}`,
+        subtitle: `${a.vehicleYear} ${a.vehicleMake} ${a.vehicleModel} (${a.vehicleRegistration}) · ${a.appointmentDate} · ${a.status.toUpperCase()}`,
+        link: `/appointments`,
       });
     }
   }

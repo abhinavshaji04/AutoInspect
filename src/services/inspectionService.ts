@@ -80,6 +80,8 @@ export async function createInspection(
     inspectorName: string;
     scheduledDate: string;
     customerName?: string;
+    appointmentId?: string;
+    bookingReference?: string;
   },
   actor: UserProfile
 ): Promise<string> {
@@ -96,6 +98,8 @@ export async function createInspection(
     registrationNumber: params.vehicle.registrationNumber,
     customerId: params.vehicle.customerId || '',
     customerName: params.customerName || params.vehicle.ownerName,
+    ...(params.appointmentId ? { appointmentId: params.appointmentId } : {}),
+    ...(params.bookingReference ? { bookingReference: params.bookingReference } : {}),
     inspectorId: params.inspectorId,
     inspectorName: params.inspectorName,
     scheduledDate: params.scheduledDate,
@@ -313,6 +317,13 @@ export async function reviewInspectionReport(
     if (inspection.inspectorId) {
       batch.update(doc(db, 'employees', inspection.inspectorId), {
         completedInspectionsCount: increment(1),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    if (inspection.appointmentId) {
+      batch.update(doc(db, 'appointments', inspection.appointmentId), {
+        status: 'completed',
         updatedAt: serverTimestamp(),
       });
     }
